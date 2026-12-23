@@ -39,7 +39,7 @@ doriko「ロミオとシンデレラ」的 **2A03 電子音粉絲編曲**，並�
 
 ## 建置
 
-需要 Python 3（Pillow）、[cc65](https://github.com/cc65/cc65)（`ca65`/`ld65`）、Node.js（jsnes 測試用）。
+開發環境：Python 3（`pip install -r requirements.txt`）、[cc65](https://github.com/cc65/cc65)（`ca65`/`ld65`）、Node.js（jsnes 測試用）。OpenVINO 繪圖需一個含 `openvino`+`torch`+`diffusers` 的 venv（本機為 `_fcwork/sd`）。
 
 ```bash
 make            # 產生 fcsong1.nes 並複製到 docs/demo/
