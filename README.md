@@ -11,9 +11,11 @@ doriko「ロミオとシンデレラ」的 **2A03 電子音粉絲編曲**，並�
 
 ## 怎麼看 / 玩
 
+**線上試玩：<https://yl01inve.github.io/fcsong1/demo/>**（GitHub Pages）
+
 | 方式 | 作法 |
 |---|---|
-| 瀏覽器（最簡單） | 下載 `docs/demo/` 整個資料夾，或用 repo 的 GitHub Pages 開 `demo/`。單一頁面，離線可玩 |
+| 瀏覽器（最簡單） | 開上面的線上 demo，或下載 `docs/demo/` 整個資料夾離線開。單一頁面 |
 | 本機伺服器 | `python3 -m http.server -d docs/demo 8000`，開 <http://127.0.0.1:8000/> |
 | 模擬器 | 用支援 NROM 的模擬器開 `fcsong1.nes`（已測 jsnes） |
 
