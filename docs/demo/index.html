@@ -14,7 +14,7 @@ button{font:inherit;margin:3px;padding:8px 14px;background:#333;color:#eee;borde
 <canvas id="c" width="256" height="240"></canvas>
 <div id="touch"><div><button data-k="a">A</button><br><button data-k="start">START</button></div>
 <div><button data-k="start">START</button><br><button data-k="a">A</button></div></div>
-<p>Enter = START（暫停／繼續），K 或 A = 換表情　　支援手把　　<a href="fcsong1.nes" style="color:#fc6">下載 .nes</a></p>
+<p>按 <b>開始</b>（或任一按鈕）即會開始播放聲音。Enter = START（暫停／繼續），K 或 A = 換表情　　支援手把　　<a href="fcsong1.nes" style="color:#fc6">下載 .nes</a></p>
 <p>歌手的立繪是 OpenVINO SDXL 生成的插畫，平塗轉成紅白機色塊後當底圖（保留插畫本身的眼睛）；嘴巴與眨眼／笑眼等表情是另外疊上的 sprite，平常看得見插畫的眼睛，變表情時再蓋上眼皮。<br>
 插畫以目錄下的 OpenVINO SDXL 繪製，再由 tools/img2nes.py 轉成 NES 圖。</p>
 <p><img src="cover.png" alt="cover" style="width:min(80vw,320px);border-radius:8px;border:1px solid #333"></p>
@@ -47,19 +47,23 @@ function gamepads() {
 let rom = null, ready = false;
 function step(n) { for (let i = 0; i < n; i++) nes.frame(); }
 function tap(k) { set(1, k, true); step(4); set(1, k, false); step(4); }
-document.getElementById('start').onclick = e => { tap('start'); e.target.blur(); };
-document.getElementById('expr').onclick = e => { tap('a'); e.target.blur(); };
+function ensureAudio() {
+  if (audio) return;
+  audio = new AudioContext({ sampleRate: 44100 });
+  const node = audio.createScriptProcessor(1024, 0, 1);
+  node.onaudioprocess = ev => { const o = ev.outputBuffer.getChannelData(0);
+    if (((wr - rd) & 16383) > 6000) rd = (wr - 2048) & 16383;
+    for (let i = 0; i < o.length; i++) { if (rd !== wr) { o[i] = ring[rd]; rd = (rd + 1) & 16383; } else o[i] = 0; } };
+  node.connect(audio.destination);
+  muted = false;
+  document.getElementById('snd').textContent = '聲音：開';
+}
+document.getElementById('start').onclick = e => { ensureAudio(); tap('start'); e.target.blur(); };
+document.getElementById('expr').onclick = e => { ensureAudio(); tap('a'); e.target.blur(); };
 document.getElementById('full').onclick = () => document.getElementById('c').requestFullscreen?.();
 document.getElementById('snd').onclick = e => {
-  if (!audio) {
-    audio = new AudioContext({ sampleRate: 44100 });
-    const node = audio.createScriptProcessor(1024, 0, 1);
-    node.onaudioprocess = ev => { const o = ev.outputBuffer.getChannelData(0);
-      if (((wr - rd) & 16383) > 6000) rd = (wr - 2048) & 16383;
-      for (let i = 0; i < o.length; i++) { if (rd !== wr) { o[i] = ring[rd]; rd = (rd + 1) & 16383; } else o[i] = 0; } };
-    node.connect(audio.destination);
-  }
-  muted = !muted; muted ? audio.suspend() : audio.resume(); e.target.textContent = '聲音：' + (muted ? '關' : '開'); e.target.blur();
+  ensureAudio(); muted = !muted; muted ? audio.suspend() : audio.resume();
+  e.target.textContent = '聲音：' + (muted ? '關' : '開'); e.target.blur();
 };
 let last = performance.now(), acc = 0; const FRAME = 1000 / 60.0988;
 function loop(t) {
