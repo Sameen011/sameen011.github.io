@@ -1,0 +1,7 @@
+build/
+node_modules/
+__pycache__/
+*.pyc
+art/cover_*.png
+art/raw/
+art/draw.log
