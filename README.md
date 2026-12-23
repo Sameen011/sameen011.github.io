@@ -28,14 +28,14 @@ doriko「ロミオとシンデレラ」的 **2A03 電子音粉絲編曲**，並�
 
 ## 內容
 
-- **歌手的立繪頭像來自 OpenVINO SDXL 生成的插畫**：先用本機的 Stable Diffusion XL 畫出一張正面、
-  大眼的初音 like 少女，再由 `tools/img2nes.py`（OKLab 調色盤擬合 + 圖塊預算）以**平塗（不抖動）**
-  的方式縮成紅白機的 128×128 立繪，貼進背景 nametable。立繪畫在背景（不受每掃描線 8 精靈限制）。
-  純黑背景讓立繪自然融入畫面，不需硬邊方框。
-- **類似 Live2D 的分層作法**：插畫本身（含漂亮的眼睛）維持原樣；**嘴巴**與**閉眼系表情**另外用
-  sprite 疊上去。普通表情直接顯示插畫的眼睛，眨眼／笑眼／單眼時才蓋上膚色眼皮 sprite，所以平常
-  看得到插畫的眼睛、變表情時又乾淨。
-  - 眼睛表情 6 種：正常（插畫眼）、笑（^ ^）、單眼、眨眼、星星眼、驚訝。
+- **歌手的立繪來自 OpenVINO SDXL 生成的插畫**：先用本機的 Stable Diffusion XL 畫出一張**完整半身**
+  （頭、肩膀、上衣、雙馬尾都在畫面內）的正面初音 like 少女，再由 `tools/img2nes.py`（OKLab 調色盤
+  擬合 + 圖塊預算）以**平塗（不抖動）**的方式縮成紅白機的 128×160 立繪，貼進背景 nametable。
+  立繪畫在背景（不受每掃描線 8 精靈限制）；純黑背景讓立繪自然融入畫面，下緣淡出到黑。
+- **乾淨無五官的底圖 + 對位的五官 sprite**：底圖先用洋蔥剝皮式填膚把插畫自己的眼睛、嘴巴抹掉
+  （補成周圍膚色，無接縫、不留殘影），再由引擎每格畫上對齊原插畫五官位置的**眼睛**與**嘴巴**
+  sprite。眼睛、嘴巴可以各自獨立換型，不會有眨眼時漏出半隻眼的問題。
+  - 眼睛表情 6 種：普通（藍綠色大眼）、笑（^ ^）、單眼、眨眼、驚訝（睜大）、放鬆（閉眼）。
   - 嘴巴 6 種：閉嘴微笑、小 o、中 o、大 a、i、圓 o；由主旋律的發聲狀態驅動。
 - **歌曲**：`tools/song.py` 以音名譜寫主旋律 / 襯腔 / 三角波貝斯 / 雜訊鼓，輸出四條 byte stream；
   `src/sound.s` 是播放器（顫音、合唱失諧、鼓）。
@@ -54,13 +54,16 @@ make test       # node tools/test.js：檔頭、精靈分層、表情變化、�
 立繪插畫用**目錄下的 OpenVINO SDXL**（`_fcwork/ovm` 的 `step_int8` + `vae_decoder`）繪製；文字編碼器（CLIP-L + OpenCLIP-bigG）走 PyTorch。輸出固定 896×1152：
 
 ```bash
-P="upper body portrait, 1girl, solo, hatsune miku, very long teal twintails, large aqua eyes, \
-calm smile, front view, head centered, plain solid dark background, flat cel shading, retro 1990s anime style"
-python3 tools/ov_draw.py "$P" art/bust_5.png 5 26 5.5 896x1152
+P="1girl, solo, Hatsune Miku, teal twin-tails, black sleeveless top, bust portrait, upper body, \
+front view, looking at viewer, big eyes, gentle closed-mouth smile, warm peach skin, \
+plain solid black background, simple background, flat color, clean anime illustration"
+python3 tools/ov_draw.py "$P" art/bust_10.png 22 26 5.5 896x1152
 ```
 
-`tools/art.py` 會自動挑 `art/bust_5.png`（其次 `bust_8.png`、`face_21.png`、`portrait_7.png`）當立繪來源，
-以模糊膚色補掉插畫自己的眼睛／嘴巴，再疊上 sprite 表情。（`make` 不需要 OpenVINO；沒有模型時用已附的 `art/*.png` 即可。）
+`tools/art.py` 會自動挑 `art/bust_10.png`（其次 `bust_8.png`、`bust_5.png`、`portrait_7.png`）當立繪來源，
+先平滑顆粒並把膚色校正成暖桃色，縮成完整半身 112×144 放進 128×160 畫布，再填膚抹掉插畫自己的
+眼睛／嘴巴，最後才調色盤量化；表情 sprite 疊在對應的原五官位置上。（`make` 不需要 OpenVINO；
+沒有模型時用已附的 `art/*.png` 即可。）
 
 ## 目錄
 
@@ -75,7 +78,7 @@ docs/             封面與截圖
 ## 已知限制
 
 - 未在實機或燒錄卡測試，只用 jsnes 驗證。
-- 每條掃描線 8 個 sprite 的上限：眼睛每眼 3 個圖塊（左右共 6 顆），嘴巴 2 顆；飄浮音符經過臉部時
+- 每條掃描線 8 個 sprite 的上限：眼睛每眼最多 3 個圖塊（左右共 6 顆），嘴巴 3 顆；飄浮音符經過臉部時
   可能被優先權較高的臉部 sprite 排掉（音符偶爾閃爍，臉不會破）。
 - 立繪是把 SDXL 插畫壓成 4 個背景調色盤、16×16 屬性的紅白機色塊，細節已大幅簡化。
 - 對嘴是節奏式循環，非真實音素對嘴。

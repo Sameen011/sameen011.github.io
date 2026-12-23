@@ -213,9 +213,9 @@ for ch, g in GLYPH.items():
 
 
 
-# ---- base 立繪 : the OpenVINO illustration, fitted to the NES --------------
+# ---- base 立繪 : a complete bust (head, shoulders, torso, twin-tails) ------
 def _pick_portrait():
-    for name in ('bust_5.png', 'bust_8.png', 'face_21.png', 'portrait_7.png'):
+    for name in ('bust_10.png', 'bust_8.png', 'bust_5.png', 'portrait_7.png'):
         p = PREVIEW / name
         if p.exists():
             return p
@@ -226,64 +226,77 @@ import numpy as np
 from PIL import ImageEnhance, ImageFilter
 
 PORTRAIT = _pick_portrait()
-PSIZE, PX, PY = 128, 64, 32          # 8x8 blocks of 16x16, screen-aligned
-PBS = PSIZE // 16
+PW, PH = 112, 144                    # the complete bust, 7:9 (1/8 of 896x1152)
+CW, CH = 128, 160                    # canvas, padded to the 16px attribute grid
+OX, OY = (CW - PW) // 2, 0
+PX, PY = 64, 32                      # screen position, 16px aligned
+PBSW, PBSH = CW // 16, CH // 16
 
-# The base 立繪 has its OWN eyes + mouth removed (filled with face skin), so the
-# engine can draw clean, matching eye + mouth sprites on top every frame.
+# 1) smooth away the generator's grain, then pull the pink/magenta cast on the
+#    skin toward a warm peach so the 3-palette fit stays consistent on the face.
 _src = Image.open(PORTRAIT).convert('RGB')
-_ox, _oy, _x1, _y1 = 0, 70, 896, 966
-_crop = _src.crop((_ox, _oy, _x1, _y1))
-_carr = np.asarray(_crop).astype(int)
-_R, _G, _B = _carr[..., 0], _carr[..., 1], _carr[..., 2]
-_skin = (_R > 120) & (_R > _G + 15) & (_R > _B + 15)     # warm skin, not hair/dark
+if _src.size != (896, 1152):
+    _src = _src.resize((896, 1152), Image.LANCZOS)
+_src = _src.filter(ImageFilter.GaussianBlur(3))
+_a = np.asarray(_src).astype(float)
+_R, _G, _B = _a[..., 0], _a[..., 1], _a[..., 2]
+_lum = 0.299 * _R + 0.587 * _G + 0.114 * _B
+_skin = (_R > 170) & (_R > _G + 18) & (_R > _B + 5) & (_lum > 120) & (_G < _B + 60)
+_tgt = np.array([255.0, 215.0, 175.0])
+_scaled = np.clip(_tgt[None, :] * (_lum[_skin][:, None] / np.median(_lum[_skin])), 0, 255)
+_a[_skin] = _a[_skin] * 0.25 + _scaled * 0.75
+_src = Image.fromarray(np.clip(_a, 0, 255).astype('uint8'))
 
+# 2) fit the complete bust into the 128x160 canvas (x aligned to 16px blocks)
+_canvas = Image.new('RGB', (CW, CH), (0, 0, 0))
+_b = _src.resize((PW, PH), Image.LANCZOS)
+_b = ImageEnhance.Color(_b).enhance(1.12)
+_b = ImageEnhance.Contrast(_b).enhance(1.03)
+_canvas.paste(_b, (OX, OY))
+_rgb = np.asarray(_canvas).astype(float)
 
-def _med_skin(xa, ya, xb, yb):
-    xa, ya = max(0, xa), max(0, ya)
-    xb, yb = min(_crop.width, xb), min(_crop.height, yb)
-    if xb <= xa or yb <= ya:
-        return np.array([233, 200, 150])
-    sub = _carr[ya:yb, xa:xb]
-    msk = _skin[ya:yb, xa:xb]
-    return np.median(sub[msk], axis=0) if msk.any() else np.median(sub.reshape(-1, 3), axis=0)
+# 3) erase the illustration's own eyes + mouth.  An onion-peel fill propagates
+#    the neighbouring skin colour inward, so the flat 3-palette fit underneath
+#    the eye/mouth sprites stays seamless (no rectangle patch, no leftovers).
+ERASE = ((37, 38, 55, 61),        # left eye   (canvas coords, x0,y0,x1,y1)
+         (69, 38, 91, 59),        # right eye
+         (49, 70, 73, 81))        # mouth
+_R, _G, _B = _rgb[..., 0], _rgb[..., 1], _rgb[..., 2]
+_sk = (_R > 140) & (_R > _G + 20) & (_R > _B + 10)
+_mask = np.zeros((CH, CW), bool)
+for (_x0, _y0, _x1, _y1) in ERASE:
+    _mask[_y0:_y1, _x0:_x1] = True
+_known = (~_mask) & _sk
+_unknown = _mask.copy()
+for _ in range(60):
+    if not _unknown.any():
+        break
+    _upd = []
+    for _y, _x in zip(*np.nonzero(_unknown)):
+        _acc = np.zeros(3); _n = 0
+        for _dy, _dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            _ny, _nx = _y + _dy, _x + _dx
+            if 0 <= _ny < CH and 0 <= _nx < CW and _known[_ny, _nx]:
+                _acc += _rgb[_ny, _nx]; _n += 1
+        if _n:
+            _upd.append((_y, _x, _acc / _n))
+    if not _upd:
+        break
+    for _y, _x, _c in _upd:
+        _rgb[_y, _x] = _c
+        _known[_y, _x] = True
+        _unknown[_y, _x] = False
+if _unknown.any():
+    _rgb[_unknown] = np.median(_rgb[(~_mask) & _sk], axis=0)
 
-
-for (_a, _b, _c, _d) in ((290, 613, 440, 757),            # left eye
-                         (532, 603, 688, 747),            # right eye
-                         (325, 825, 478, 888)):           # mouth
-    ax, ay, cx, cy = _a - _ox, _b - _oy, _c - _ox, _d - _oy
-    _pad = 12
-    xa, ya = max(0, ax - _pad), max(0, ay - _pad)
-    xb, yb = min(_crop.width, cx + _pad), min(_crop.height, cy + _pad)
-    if xb <= xa or yb <= ya:
-        continue
-    top, bot = _med_skin(ax, ay - 40, cx, ay), _med_skin(ax, cy, cx, cy + 40)
-    lft, rgt = _med_skin(ax - 40, ay, ax, cy), _med_skin(cx, ay, cx + 40, cy)
-    fill = Image.new('RGB', (xb - xa, yb - ya))
-    fp = fill.load()
-    for yy in range(ya, yb):
-        ty = max(0.0, min(1.0, (yy - ay) / max(1, cy - ay)))
-        for xx in range(xa, xb):
-            tx = max(0.0, min(1.0, (xx - ax) / max(1, cx - ax)))
-            col = 0.5 * (top * (1 - ty) + bot * ty) + 0.5 * (lft * (1 - tx) + rgt * tx)
-            fp[xx - xa, yy - ya] = tuple(int(v) for v in col)
-    mask = Image.new('L', (xb - xa, yb - ya), 0)
-    ImageDraw.Draw(mask).rectangle([_pad, _pad, xb - xa - 1 - _pad, yb - ya - 1 - _pad], fill=255)
-    _crop.paste(fill, (xa, ya), mask.filter(ImageFilter.GaussianBlur(_pad * 0.7)))
-_crop = _crop.filter(ImageFilter.GaussianBlur(1.2))
-_img = _crop.resize((PSIZE, PSIZE), Image.LANCZOS)
-_img = ImageEnhance.Color(_img).enhance(1.18)
-_img = ImageEnhance.Contrast(_img).enhance(1.02)
-_rgb = np.asarray(_img, float)
-# Fade only the bottom rows into black so the cut-off neck/chest blends into
-# the stage (the sides are already the illustration's own black background).
-_yy2 = np.mgrid[0:PSIZE, 0:PSIZE][0]
-_wb = np.clip((PSIZE - 1 - _yy2) / 16.0, 0.0, 1.0)
+# 4) fade only the bottom rows of the bust into the stage black.
+_yy = np.mgrid[0:CH, 0:CW][0]
+_wb = np.clip((PH - 1 - (_yy - OY)) / 14.0, 0.0, 1.0)
 _wb = _wb * _wb * (3.0 - 2.0 * _wb)
+_wb = np.where((_yy >= OY) & (_yy < OY + PH), _wb, 0.0)
 _rgb = _rgb * _wb[..., None]
-# 3 palettes for the portrait, flat (no dither) for clean cel shading;
-# palette 3 is the white title/lyric band.
+
+# 5) fit to 3 flat background palettes (4th is the white text/lyric palette).
 _idx, _palmap, _pals = img2nes.quantize(_rgb, block=16, npal=3, dither=0.0)
 PALMAP = _palmap
 BG_PAL[0], BG_PAL[1], BG_PAL[2] = _pals[0], _pals[1], _pals[2]
@@ -300,7 +313,7 @@ PBX, PBY = PX // 16, PY // 16
 def bg_pal(bx, by):
     if by <= 1 or by >= 14:
         return TEXT_PAL                                # top title + bottom lyric band
-    if PBX <= bx < PBX + PBS and PBY <= by < PBY + PBS:
+    if PBX <= bx < PBX + PBSW and PBY <= by < PBY + PBSH:
         return int(PALMAP[by - PBY, bx - PBX])
     return 0
 
@@ -355,63 +368,66 @@ attr = attrs(bg_pal)
 
 
 # ---------------------------------------------------------------- face sprites
-# The illustration keeps its own (pretty) eyes; these sprites are 24x24 lids /
-# accents that fully cover an eye only for the closed-eye expressions.  expr 0
-# ("open") draws nothing, so the illustration's eyes show through.
+# The base 立繪 has its own eyes + mouth erased (flat skin), so the engine draws
+# the complete eyes + mouth as sprites on top of the face every frame, aligned
+# to where the illustration's real features were.  "Open" is a full anime eye.
+SPW, SPH = 24, 24
+
+
 def eye_img(expr, side):
-    im = Image.new('P', (24, 22), 0)
+    im = Image.new('P', (SPW, SPH), 0)
     d = ImageDraw.Draw(im)
     lash, iris, white = 1, 2, 3
     if expr == 0 or (expr == 2 and side == 1):            # open eye (wink keeps right open)
-        d.ellipse([2, 4, 21, 20], fill=white)             # sclera
-        d.ellipse([5, 5, 18, 20], fill=iris)              # iris
-        d.ellipse([7, 8, 16, 20], fill=lash)              # pupil
-        d.ellipse([6, 8, 15, 15], fill=lash)
-        d.rectangle([8, 7, 11, 10], fill=white)           # highlight
-        d.arc([1, 3, 22, 17], 185, 355, fill=lash, width=3)
-        d.line([1, 8, 3, 4], fill=lash, width=2)          # inner corner
-        d.line([21, 5, 23, 9], fill=lash, width=2)        # outer lash
-        d.line([3, 6, 20, 6], fill=lash, width=2)
+        d.ellipse([3, 4, 20, 20], fill=white)             # sclera
+        d.ellipse([6, 5, 17, 20], fill=iris)              # iris
+        d.ellipse([8, 8, 15, 19], fill=lash)              # pupil
+        d.rectangle([9, 7, 12, 10], fill=white)           # highlight
+        d.arc([2, 3, 21, 18], 190, 350, fill=lash, width=2)   # upper lash
+        d.line([2, 5, 4, 3], fill=lash, width=1)          # inner corner
+        d.line([19, 4, 22, 2], fill=lash, width=1)        # outer lash
+        d.arc([4, 6, 19, 21], 30, 150, fill=lash, width=1)    # lower lid
     elif expr == 4:                                       # wide / surprised
-        d.ellipse([2, 3, 21, 20], fill=white)
-        d.ellipse([6, 5, 17, 20], fill=iris); d.ellipse([8, 8, 15, 20], fill=lash)
-        d.rectangle([8, 6, 11, 9], fill=white)
-        d.arc([1, 2, 22, 16], 185, 355, fill=lash, width=3)
-        d.line([1, 7, 3, 3], fill=lash, width=2); d.line([21, 4, 23, 8], fill=lash, width=2)
+        d.ellipse([2, 3, 21, 21], fill=white)
+        d.ellipse([6, 4, 17, 21], fill=iris); d.ellipse([8, 7, 15, 20], fill=lash)
+        d.rectangle([9, 6, 12, 9], fill=white)
+        d.arc([1, 2, 22, 17], 190, 350, fill=lash, width=2)
+        d.line([1, 5, 3, 2], fill=lash, width=1); d.line([20, 3, 23, 1], fill=lash, width=1)
     elif expr == 1:                                       # happy ^ ^
-        d.arc([2, 5, 21, 19], 200, 340, fill=lash, width=3)
+        d.arc([3, 6, 20, 18], 200, 340, fill=lash, width=2)
+        d.line([3, 10, 1, 9], fill=lash, width=1); d.line([20, 10, 22, 9], fill=lash, width=1)
     elif expr == 5:                                       # relaxed / closed
-        d.arc([2, 6, 21, 20], 200, 340, fill=lash, width=3)
-        d.line([3, 15, 20, 13], fill=lash, width=2)
-    else:                                                 # blink / wink-left: closed lash
-        d.arc([2, 6, 21, 20], 200, 340, fill=lash, width=3)
-        d.line([3, 15, 20, 13], fill=lash, width=2)
+        d.arc([3, 8, 20, 18], 25, 155, fill=lash, width=2)
+        d.line([4, 14, 19, 14], fill=lash, width=1)
+    else:                                                 # blink / wink-left: closed
+        d.arc([3, 8, 20, 18], 25, 155, fill=lash, width=2)
+        d.line([3, 12, 2, 14], fill=lash, width=1); d.line([20, 12, 21, 14], fill=lash, width=1)
     return im
 
 
 def mouth_img(m):
-    im = Image.new('P', (20, 9), 0)
+    im = Image.new('P', (24, 10), 0)
     d = ImageDraw.Draw(im)
     black, red, white = 1, 2, 3
     if m == 0:
-        d.arc([2, 0, 17, 8], 20, 160, fill=black, width=1)
+        d.arc([3, 1, 20, 9], 20, 160, fill=black, width=1)
     elif m == 1:
-        d.ellipse([7, 2, 12, 8], fill=black); d.ellipse([8, 3, 11, 7], fill=red)
+        d.ellipse([10, 3, 13, 9], fill=black); d.ellipse([11, 4, 12, 8], fill=red)
     elif m == 2:
-        d.ellipse([5, 1, 14, 8], fill=black); d.ellipse([6, 2, 13, 7], fill=red)
+        d.ellipse([8, 2, 15, 9], fill=black); d.ellipse([9, 3, 14, 8], fill=red)
     elif m == 3:
-        d.ellipse([5, 1, 14, 8], fill=black); d.ellipse([6, 2, 13, 7], fill=red)
-        d.rectangle([7, 1, 12, 1], fill=white)
+        d.ellipse([7, 1, 16, 9], fill=black); d.ellipse([8, 2, 15, 8], fill=red)
+        d.rectangle([9, 1, 14, 1], fill=white)
     elif m == 4:
-        d.ellipse([3, 3, 16, 6], fill=black); d.ellipse([4, 3, 15, 6], fill=red)
+        d.ellipse([5, 4, 18, 8], fill=black); d.ellipse([6, 4, 17, 8], fill=red)
     else:
-        d.ellipse([8, 1, 11, 8], fill=black); d.ellipse([9, 2, 10, 7], fill=red)
+        d.ellipse([10, 2, 13, 9], fill=black); d.ellipse([11, 3, 12, 8], fill=red)
     return im
 
 
-EYE_L = (103, 108)                                        # sprite top-left, screen coords
-EYE_R = (139, 107)
-MOUTH = (111, 139)
+EYE_L = (97, 70)                                          # sprite top-left, screen coords
+EYE_R = (132, 69)
+MOUTH = (112, 102)
 
 
 def cut(img, ox, oy, pal):
@@ -523,6 +539,7 @@ for y in range(H):
         q = ((y % 32) // 16) * 2 + ((x % 32) // 16)
         p = BG_PAL[(attr[b] >> (q * 2)) & 3]
         px[x, y] = rgb(p[SCENE.getpixel((x, y))])
+BASE = prev.copy()                    # portrait with no face sprites yet
 
 
 def blit(canvas, m, pal):
@@ -540,16 +557,16 @@ blit(prev, eyes_meta[0], SPR_PAL[0])
 blit(prev, mouth_meta[0], SPR_PAL[1])
 prev.resize((W * 2, H * 2), Image.NEAREST).save(PREVIEW / 'preview.png')
 
-sheet = Image.new('RGB', (6 * 44, 2 * 24), (12, 12, 18))
+sheet = Image.new('RGB', (6 * 72, 2 * 72), (12, 12, 18))
+FACEBOX = (92, 56, 160, 124)
 for e in range(6):
-    blit(sheet, eyes_meta[e], SPR_PAL[0]) if False else None
-    tmp = Image.new('RGB', (W, H), (12, 12, 18))
+    tmp = BASE.copy()
     blit(tmp, eyes_meta[e], SPR_PAL[0]); blit(tmp, mouth_meta[0], SPR_PAL[1])
-    sheet.paste(tmp.crop((102, 84, 154, 122)), (e * 44, 0))
+    sheet.paste(tmp.crop(FACEBOX), (e * 72, 0))
 for m in range(6):
-    tmp = Image.new('RGB', (W, H), (12, 12, 18))
+    tmp = BASE.copy()
     blit(tmp, eyes_meta[0], SPR_PAL[0]); blit(tmp, mouth_meta[m], SPR_PAL[1])
-    sheet.paste(tmp.crop((102, 84, 154, 122)), (m * 44, 24))
+    sheet.paste(tmp.crop(FACEBOX), (m * 72, 72))
 sheet.save(PREVIEW / 'sheet.png')
 
 print('sprite tiles', len(spr.tiles), 'bg tiles', len(bg.tiles), 'merged', len(alias))

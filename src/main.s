@@ -472,8 +472,8 @@ build_sprites:
   lda #0
   sta oam_i
   sta m_ox                  ; face sprites carry absolute screen coords
-  lda #$FF
-  sta m_oy                  ; OAM y is screen y - 1
+  lda #0
+  sta m_oy                  ; meta tables already store OAM y = screen y - 1
   lda ex
   asl
   tax
