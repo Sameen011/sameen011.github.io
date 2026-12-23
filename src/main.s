@@ -463,29 +463,8 @@ update_lyric:
 @done:
   rts
 
-stage_fx:                   ; pulse the spotlight colour every 8 frames
-  lda frame
-  and #7
-  bne @done
-  lda frame
-  lsr
-  lsr
-  lsr
-  and #3
-  asl
-  asl
-  clc
-  adc #<pal_anim
-  sta ptr
-  lda #>pal_anim
-  adc #0
-  sta ptr+1
-  lda #4
-  sta tmp
-  lda #$3F
-  ldy #$06
-  jsr vpush
-@done:
+stage_fx:
+  ; (disabled) pulsing $3F06 here clobbered BG pal 1/2, which the portrait uses.
   rts
 
 ; ------------------------------------------------------------------ sprite build

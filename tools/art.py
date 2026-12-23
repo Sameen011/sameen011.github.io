@@ -240,6 +240,13 @@ _img = _src.crop((_ox, _oy, _x1, _y1)).resize((PSIZE, PSIZE), Image.LANCZOS)
 _img = ImageEnhance.Color(_img).enhance(1.18)
 _img = ImageEnhance.Contrast(_img).enhance(1.02)
 _rgb = np.asarray(_img, float)
+# Fade the crop border to black so the illustration does not read as a hard
+# pasted rectangle (twin-tails / crown were being cut off in straight lines).
+_yy, _xx = np.mgrid[0:PSIZE, 0:PSIZE]
+_e = np.minimum.reduce([_xx, _yy, PSIZE - 1 - _xx, PSIZE - 1 - _yy]).astype(float)
+_w = np.clip(_e / 14.0, 0.0, 1.0)
+_w = _w * _w * (3.0 - 2.0 * _w)                       # smoothstep
+_rgb = _rgb * _w[..., None]
 # 3 palettes for the portrait, flat (no dither) for clean cel shading;
 # palette 3 is the white title/lyric band.
 _idx, _palmap, _pals = img2nes.quantize(_rgb, block=16, npal=3, dither=0.0)
