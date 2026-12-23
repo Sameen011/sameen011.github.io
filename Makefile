@@ -17,3 +17,6 @@ $(ROM): src/main.s src/sound.s src/nes.cfg build/data.inc build/song.inc
 
 clean:
 	rm -rf build $(ROM)
+
+test: $(ROM)
+	node tools/test.js
