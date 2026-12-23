@@ -249,9 +249,9 @@ def _med_skin(xa, ya, xb, yb):
     return np.median(sub[msk], axis=0) if msk.any() else np.median(sub.reshape(-1, 3), axis=0)
 
 
-for (_a, _b, _c, _d) in ((282, 600, 452, 806),            # left eye
-                         (556, 596, 758, 806),            # right eye
-                         (360, 828, 468, 906)):           # mouth
+for (_a, _b, _c, _d) in ((290, 613, 440, 757),            # left eye
+                         (532, 603, 688, 747),            # right eye
+                         (325, 825, 478, 888)):           # mouth
     ax, ay, cx, cy = _a - _ox, _b - _oy, _c - _ox, _d - _oy
     _pad = 12
     xa, ya = max(0, ax - _pad), max(0, ay - _pad)
@@ -359,60 +359,59 @@ attr = attrs(bg_pal)
 # accents that fully cover an eye only for the closed-eye expressions.  expr 0
 # ("open") draws nothing, so the illustration's eyes show through.
 def eye_img(expr, side):
-    im = Image.new('P', (26, 32), 0)
+    im = Image.new('P', (24, 22), 0)
     d = ImageDraw.Draw(im)
     lash, iris, white = 1, 2, 3
     if expr == 0 or (expr == 2 and side == 1):            # open eye (wink keeps right open)
-        d.ellipse([2, 4, 23, 31], fill=white)             # sclera
-        d.ellipse([6, 9, 19, 31], fill=iris)              # iris
-        d.ellipse([8, 14, 17, 30], fill=lash)             # pupil
-        d.ellipse([7, 12, 16, 23], fill=lash)
-        d.rectangle([8, 11, 12, 15], fill=white)          # highlight
-        d.point((13, 24), fill=white)
-        d.arc([1, 3, 24, 24], 185, 355, fill=lash, width=3)
-        d.line([1, 10, 4, 5], fill=lash, width=2)
-        d.line([23, 6, 25, 11], fill=lash, width=2)
-        d.line([2, 7, 23, 7], fill=lash, width=2)
+        d.ellipse([2, 4, 21, 20], fill=white)             # sclera
+        d.ellipse([5, 5, 18, 20], fill=iris)              # iris
+        d.ellipse([7, 8, 16, 20], fill=lash)              # pupil
+        d.ellipse([6, 8, 15, 15], fill=lash)
+        d.rectangle([8, 7, 11, 10], fill=white)           # highlight
+        d.arc([1, 3, 22, 17], 185, 355, fill=lash, width=3)
+        d.line([1, 8, 3, 4], fill=lash, width=2)          # inner corner
+        d.line([21, 5, 23, 9], fill=lash, width=2)        # outer lash
+        d.line([3, 6, 20, 6], fill=lash, width=2)
     elif expr == 4:                                       # wide / surprised
-        d.ellipse([2, 3, 23, 31], fill=white)
-        d.ellipse([7, 8, 18, 30], fill=iris); d.ellipse([9, 12, 16, 30], fill=lash)
-        d.rectangle([9, 10, 13, 14], fill=white)
-        d.arc([1, 2, 24, 22], 185, 355, fill=lash, width=3)
-        d.line([1, 9, 4, 4], fill=lash, width=2); d.line([23, 5, 25, 10], fill=lash, width=2)
+        d.ellipse([2, 3, 21, 20], fill=white)
+        d.ellipse([6, 5, 17, 20], fill=iris); d.ellipse([8, 8, 15, 20], fill=lash)
+        d.rectangle([8, 6, 11, 9], fill=white)
+        d.arc([1, 2, 22, 16], 185, 355, fill=lash, width=3)
+        d.line([1, 7, 3, 3], fill=lash, width=2); d.line([21, 4, 23, 8], fill=lash, width=2)
     elif expr == 1:                                       # happy ^ ^
-        d.arc([2, 8, 23, 30], 200, 340, fill=lash, width=3)
+        d.arc([2, 5, 21, 19], 200, 340, fill=lash, width=3)
     elif expr == 5:                                       # relaxed / closed
-        d.arc([2, 10, 23, 32], 200, 340, fill=lash, width=3)
-        d.line([2, 20, 24, 18], fill=lash, width=2)
+        d.arc([2, 6, 21, 20], 200, 340, fill=lash, width=3)
+        d.line([3, 15, 20, 13], fill=lash, width=2)
     else:                                                 # blink / wink-left: closed lash
-        d.arc([2, 10, 23, 32], 200, 340, fill=lash, width=3)
-        d.line([2, 20, 24, 18], fill=lash, width=2)
+        d.arc([2, 6, 21, 20], 200, 340, fill=lash, width=3)
+        d.line([3, 15, 20, 13], fill=lash, width=2)
     return im
 
 
 def mouth_img(m):
-    im = Image.new('P', (16, 10), 0)
+    im = Image.new('P', (20, 9), 0)
     d = ImageDraw.Draw(im)
     black, red, white = 1, 2, 3
     if m == 0:
-        d.arc([4, 1, 11, 9], 20, 160, fill=black, width=1)
+        d.arc([2, 0, 17, 8], 20, 160, fill=black, width=1)
     elif m == 1:
-        d.ellipse([6, 3, 10, 7], fill=black); d.ellipse([7, 4, 9, 6], fill=red)
+        d.ellipse([7, 2, 12, 8], fill=black); d.ellipse([8, 3, 11, 7], fill=red)
     elif m == 2:
-        d.ellipse([5, 2, 11, 8], fill=black); d.ellipse([6, 3, 10, 7], fill=red)
+        d.ellipse([5, 1, 14, 8], fill=black); d.ellipse([6, 2, 13, 7], fill=red)
     elif m == 3:
-        d.ellipse([5, 2, 11, 8], fill=black); d.ellipse([6, 3, 10, 7], fill=red)
-        d.rectangle([6, 2, 10, 2], fill=white)
+        d.ellipse([5, 1, 14, 8], fill=black); d.ellipse([6, 2, 13, 7], fill=red)
+        d.rectangle([7, 1, 12, 1], fill=white)
     elif m == 4:
-        d.ellipse([4, 4, 12, 6], fill=black); d.ellipse([5, 4, 11, 6], fill=red)
+        d.ellipse([3, 3, 16, 6], fill=black); d.ellipse([4, 3, 15, 6], fill=red)
     else:
-        d.ellipse([7, 2, 9, 8], fill=black); d.ellipse([8, 3, 8, 7], fill=red)
+        d.ellipse([8, 1, 11, 8], fill=black); d.ellipse([9, 2, 10, 7], fill=red)
     return im
 
 
-EYE_L = (103, 106)                                        # sprite top-left, screen coords
-EYE_R = (144, 106)
-MOUTH = (114, 140)
+EYE_L = (103, 108)                                        # sprite top-left, screen coords
+EYE_R = (139, 107)
+MOUTH = (111, 139)
 
 
 def cut(img, ox, oy, pal):
