@@ -30,8 +30,15 @@ const mem = nes.cpu.mem;
 const run = n => { for (let i = 0; i < n; i++) nes.frame(); };
 
 run(90);
-const eyes = [mem[0x201], mem[0x205]], mouth = mem[0x221];  // eyes = sprites 0..7, mouth starts at sprite 8
-ok(eyes[0] && eyes[1] && eyes[0] !== mouth, 'face is layered: 2 eye tiles + a separate mouth tile');
+// eye sprites use sprite palette 0, mouth uses palette 1 (see spr entries)
+let eyeSprites = 0, mouthSprites = 0;
+for (let i = 0; i < 64; i++) {
+  const y = mem[0x200 + i * 4], a = mem[0x202 + i * 4] & 3;
+  if (y === 0 || y >= 0xEF) continue;
+  if (a === 0) eyeSprites++;
+  else if (a === 1) mouthSprites++;
+}
+ok(eyeSprites >= 2 && mouthSprites >= 1, 'face is layered: ' + eyeSprites + ' eye sprites + ' + mouthSprites + ' mouth sprites');
 ok(mem[labels.oam_i] >= 40, 'body sprite model built (' + mem[labels.oam_i] / 4 + ' sprites)');
 
 // expression actually changes over ~15 s, and the mouth animates

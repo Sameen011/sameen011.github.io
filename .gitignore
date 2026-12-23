@@ -5,3 +5,4 @@ __pycache__/
 art/cover_*.png
 art/raw/
 art/draw.log
+art/*.log

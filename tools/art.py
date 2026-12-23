@@ -9,6 +9,7 @@ every frame - exactly the Live2D-style layering, but layered on a portrait.
 import math
 import pathlib
 import random
+import sys
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -16,6 +17,8 @@ BUILD = ROOT / 'build'
 BUILD.mkdir(exist_ok=True)
 PREVIEW = ROOT / 'art'
 PREVIEW.mkdir(exist_ok=True)
+sys.path.insert(0, str(ROOT / 'tools'))
+import img2nes
 
 # ---------------------------------------------------------------- NES palette
 PAL = [0x626262, 0xb21f00, 0xc80424, 0xb20052, 0x760073, 0x240080, 0x000b73, 0x002852, 0x004424, 0x005700, 0x005c00, 0x245300, 0x763c00, 0x000000, 0x000000, 0x000000,
@@ -210,11 +213,57 @@ for ch, g in GLYPH.items():
 
 
 
-SCENE = draw_scene()
+# ---- base 立繪 : the OpenVINO illustration, fitted to the NES --------------
+def _pick_portrait():
+    for name in ('face_21.png', 'face_33.png', 'portrait_7.png', 'cover_44.png'):
+        p = PREVIEW / name
+        if p.exists():
+            return p
+    raise SystemExit('no source illustration found in art/')
+
+
+import numpy as np
+from PIL import ImageEnhance
+
+PORTRAIT = _pick_portrait()
+PSIZE, PX, PY = 128, 64, 32          # 8x8 blocks of 16x16, screen-aligned
+PBS = PSIZE // 16
+
+# crop the head, paint the illustration's own eyes/mouth away with skin tone,
+# then overlay our own animated eye/mouth sprites in their place
+_src = Image.open(PORTRAIT).convert('RGB')
+_W0, _H0 = _src.size
+_cw, _ch = int(_W0 * 0.70), int(_H0 * 0.62)
+_ox, _oy = (_W0 - _cw) // 2, int(_H0 * 0.02)
+_crop = _src.crop((_ox, _oy, _ox + _cw, _oy + _ch))
+# skin tone sampled from the cheeks
+_samp = [(452, 480), (410, 470), (500, 470), (430, 540), (400, 560)]
+_skin = tuple(int(np.median([_src.getpixel(p)[i] for p in _samp])) for i in range(3))
+_d = ImageDraw.Draw(_crop)
+for _cx, _cy, _rx, _ry in [(285, 402, 64, 52), (620, 402, 64, 52), (470, 612, 40, 26)]:
+    _d.ellipse([_cx - _ox - _rx, _cy - _oy - _ry, _cx - _ox + _rx, _cy - _oy + _ry], fill=_skin)
+_img = _crop.resize((PSIZE, PSIZE), Image.LANCZOS)
+_img = ImageEnhance.Color(_img).enhance(1.15)
+_img = ImageEnhance.Contrast(_img).enhance(1.06)
+_rgb = np.asarray(_img, float)
+_idx, _palmap, _pals = img2nes.quantize(_rgb, block=16, npal=3, dither=6.0)
+PALMAP = _palmap
+BG_PAL[0], BG_PAL[1], BG_PAL[2] = _pals[0], _pals[1], _pals[2]
+BG_PAL[3] = [0x0F, 0x0F, 0x2C, 0x30]                 # black, black, teal, white (text)
+print('portrait', PORTRAIT.name, 'palettes', BG_PAL[:3])
+
+SCENE = Image.new('P', (W, H), 0)
+SCENE.paste(Image.fromarray(_idx.astype('uint8'), 'P'), (PX, PY))
+
+PBX, PBY = PX // 16, PY // 16
 
 
 def bg_pal(bx, by):
-    return 3 if (by <= 1 or by >= 14) else 0   # top title + bottom lyric band
+    if by <= 1 or by >= 14:
+        return 3                                     # top title + bottom lyric band
+    if PBX <= bx < PBX + PBS and PBY <= by < PBY + PBS:
+        return int(PALMAP[by - PBY, bx - PBX])
+    return 0
 
 
 def attrs(palfn):
@@ -268,31 +317,30 @@ attr = attrs(bg_pal)
 
 # ---------------------------------------------------------------- face sprites
 def eye_img(expr, side):
-    im = Image.new('P', (16, 16), 0)
+    """A 24x16 anime eye drawn as sprites, replacing the region erased from the
+    illustration (painted over with skin tone).  expr drives the expression."""
+    im = Image.new('P', (24, 16), 0)
     d = ImageDraw.Draw(im)
     black, teal, white = 1, 2, 3
-    if expr == 3 or (expr == 2 and side == 0):        # closed / blink, or left of a wink
-        d.line([2, 8, 13, 8], fill=black, width=2)
-        d.line([1, 7, 3, 8], fill=black)
-        d.line([12, 8, 14, 7], fill=black)
+    if expr == 3 or (expr == 2 and side == 0):        # closed / blink, or wink-left
+        d.line([2, 9, 21, 9], fill=black, width=2)
+        d.line([1, 8, 3, 9], fill=black); d.line([20, 9, 22, 8], fill=black)
     elif expr == 1:                                   # happy ^ ^
-        d.arc([1, 5, 14, 15], 200, 340, fill=black, width=2)
-        d.line([1, 10, 3, 11], fill=black); d.line([12, 11, 14, 10], fill=black)
+        d.arc([2, 6, 22, 21], 200, 340, fill=black, width=2)
+        d.line([2, 12, 4, 13], fill=black); d.line([20, 13, 22, 12], fill=black)
     else:
-        sclera = [2, 3, 13, 13]         # x0 y0 x1 y1
-        d.ellipse(sclera, fill=white)
-        d.ellipse([4, 3, 11, 14], fill=teal)                       # iris
-        d.ellipse([5, 5, 10, 14], fill=teal)
+        d.ellipse([2, 2, 22, 15], fill=white)                       # sclera
+        d.ellipse([6, 3, 17, 16], fill=teal)                        # iris
         if expr == 5:                  # surprised: small pupil
-            d.ellipse([7, 8, 8, 11], fill=black)
+            d.ellipse([10, 7, 13, 13], fill=black)
         elif expr == 4:                # sparkle: star highlight
-            d.line([7, 5, 7, 12], fill=white); d.line([4, 8, 11, 8], fill=white)
-            d.point((7, 8), fill=white)
+            d.ellipse([10, 7, 13, 13], fill=black)
+            d.line([11, 4, 11, 13], fill=white); d.line([7, 8, 15, 8], fill=white)
         else:
-            d.ellipse([6, 8, 9, 12], fill=black)
-            d.point((6, 6), fill=white); d.point((7, 6), fill=white); d.point((6, 7), fill=white)
-        d.arc([1, 2, 14, 15], 190, 350, fill=black, width=2)        # upper lid + lashes
-        d.line([1, 6, 3, 4], fill=black); d.line([13, 4, 15, 6], fill=black)
+            d.ellipse([9, 7, 14, 14], fill=black)
+            d.point((8, 5), fill=white); d.point((9, 5), fill=white); d.point((8, 6), fill=white)
+        d.arc([1, 1, 23, 16], 190, 350, fill=black, width=2)        # upper lid + lashes
+        d.line([1, 6, 4, 3], fill=black); d.line([20, 3, 23, 6], fill=black)
     return im
 
 
@@ -316,9 +364,9 @@ def mouth_img(m):
     return im
 
 
-EYE_L = (104, 88)
-EYE_R = (136, 88)
-MOUTH = (120, 114)
+EYE_L = (82, 92)
+EYE_R = (150, 92)
+MOUTH = (125, 133)
 
 
 def cut(img, ox, oy, pal):
@@ -402,7 +450,7 @@ def bytes_(label, data):
 def meta(label, lst):
     data = []
     for x, y, i, a in lst:
-        data += [y, i, a, x]
+        data += [y - 1, i, a, x]          # OAM y is screen y - 1
     bytes_(label, data + [0x80])
 
 

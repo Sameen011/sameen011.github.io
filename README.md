@@ -28,16 +28,16 @@ doriko「ロミオとシンデレラ」的 **2A03 電子音粉絲編曲**，並�
 
 ## 內容
 
-- **一位初音 like 歌手的立繪頭像（胸像）**：青綠雙馬尾、水藍大眼、通紅嘴巴。立繪本身畫在背景
-  nametable（不受每掃描線 8 精靈限制，所以可以大又細）。
-- **類似 Live2D 的分層作法是**：**眼睛和嘴巴是獨立的 sprite 圖塊**，疊在立繪臉上；引擎每一幀挑眼睛表情圖、
-  選嘴巴形狀。因為臉部件是獨立圖塊，表情與對嘴不必重繪整張臉。
+- **歌手的立繪頭像來自 OpenVINO SDXL 生成的插畫**：先用本機的 Stable Diffusion XL 畫出一張正面、
+  大眼的初音 like 少女，再由 `tools/img2nes.py`（OKLab 調色盤擬合 + 抖動 + 圖塊預算）縮成
+  紅白機的 128×128 立繪，貼進背景 nametable。立繪畫在背景（不受每掃描線 8 精靈限制）。
+- **類似 Live2D 的分層作法**：插畫本身的眼睛與嘴巴先以膚色抹掉，再由程式把**眼睛與嘴巴畫成獨立的
+  sprite 圖塊**疊回臉上；引擎每一幀挑眼睛表情圖、選嘴巴形狀，所以表情與對嘴不必重繪整張立繪。
   - 眼睛 6 種：普通、笑（^ ^）、單眼、眨眼、星星眼、驚訝。
   - 嘴巴 6 種：閉嘴微笑、小 o、中 o、大 a、i、圓 o；由主旋律的發聲狀態驅動。
 - **歌曲**：`tools/song.py` 以音名譜寫主旋律 / 襯腔 / 三角波貝斯 / 雜訊鼓，輸出四條 byte stream；
   `src/sound.s` 是播放器（顫音、合唱失諧、鼓）。
-- **舞台**：`tools/art.py` 程序化繪製的演唱會背景（聚光燈、音箱、火花、舞台地板），加上跑馬燈標題與
-  會換行的歌詞；聚光燈顏色每 8 幀脈動。
+- **畫面**：跑馬燈標題與會換行的歌詞畫在上下色帶，立繪調色盤每 8 幀脈動。
 - **飄浮音符**：6 顆 sprite 音譜與愛心由下往上飄，循環再利用。
 
 ## 建置
@@ -49,22 +49,23 @@ make            # 產生 fcsong1.nes 並複製到 docs/demo/
 make test       # node tools/test.js：檔頭、精靈分層、表情變化、音訊
 ```
 
-封面插畫用**目錄下的 OpenVINO SDXL**（`_fcwork/ovm` 的 `step_int8` + `vae_decoder`）繪製；文字編碼器（CLIP-L + OpenCLIP-bigG）走 PyTorch：
+立繪插畫用**目錄下的 OpenVINO SDXL**（`_fcwork/ovm` 的 `step_int8` + `vae_decoder`）繪製；文字編碼器（CLIP-L + OpenCLIP-bigG）走 PyTorch。輸出固定 896×1152：
 
 ```bash
-P="1girl, solo, singing, hatsune miku inspired, very long teal twintails, aqua eyes, \
-idol outfit, singing on a bright concert stage, holding microphone, retro 1990s anime style"
-python3 tools/ov_draw.py "$P" art/cover.png 11 26 5.5 896x1152
+P="close-up face portrait, 1girl, hatsune miku, very long teal twintails, large aqua eyes, \
+small mouth, symmetrical front-facing face, plain dark background, flat cel shading, retro 1990s anime style"
+python3 tools/ov_draw.py "$P" art/face_21.png 21 24 5.5 896x1152
 ```
 
-（`make` 不需要 OpenVINO；沒有模型時可跳過這步，用 `art/cover_11.png` 即可。）
+`tools/art.py` 會自動挑 `art/face_21.png`（其次 `portrait_7.png`、`cover_44.png`）當立繪來源，抹掉插畫
+自己的眼睛／嘴巴，再疊上 sprite 表情。（`make` 不需要 OpenVINO；沒有模型時用已附的 `art/*.png` 即可。）
 
 ## 目錄
 
 ```
 fcsong1.nes       遊戲 ROM（NROM，PRG 32KB，CHR 8KB）
 src/              6502 組語（main.s 場面 / sound.s 播放器 / nes.cfg）
-tools/            art.py 圖、song.py 曲、ov_draw.py OpenVINO 圖、emu.js / test.js 測試
+tools/            art.py 圖、img2nes.py 插畫轉 NES、song.py 曲、ov_draw.py OpenVINO 圖、emu.js / test.js 測試
 docs/demo/        網頁版模擬器（jsnes）
 docs/             封面與截圖
 ```
@@ -72,8 +73,9 @@ docs/             封面與截圖
 ## 已知限制
 
 - 未在實機或燒錄卡測試，只用 jsnes 驗證。
-- 每條掃描線 8 個 sprite 的上限：臉部一列同時有 6 顆身體 + 2 顆眼睛，剛好 8 顆；飄浮音符經過臉部時
-  會被較高優先權的臉部 sprite 排掉（音符閃爍，臉不會破）。
+- 每條掃描線 8 個 sprite 的上限：眼睛每眼 3 個圖塊（左右共 6 顆），嘴巴 2 顆；飄浮音符經過臉部時
+  可能被優先權較高的臉部 sprite 排掉（音符偶爾閃爍，臉不會破）。
+- 立繪是把 SDXL 插畫壓成 4 個背景調色盤、16×16 屬性的紅白機色塊，細節已大幅簡化。
 - 對嘴是節奏式循環，非真實音素對嘴。
 - 編曲為粉絲致敬，非官方原曲；版權屬原作者 doriko / 其發行方。
 
