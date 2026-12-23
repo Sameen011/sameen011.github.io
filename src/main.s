@@ -573,10 +573,11 @@ init_notes:
 
 .segment "RODATA"
 exptab:   .byte 0,0
-          .byte 0,0,1,0,4,0,1,0
-          .byte 4,1,2,1,4,1,2,4
-          .byte 0,0,1,0,4,0,1,0
-          .byte 4,1,2,1,4,1,2,4
+          .byte 0,0,1,0,0,0,1,0
+          .byte 0,0,0,4,0,1,0,1
+          .byte 0,0,0,2,0,1,0,0
+          .byte 0,0,0,4,0,1,0,0
+          .byte 0,0
 mouthseq: .byte 2,3,4,3,1,3,4,2
 bobtab:   .byte 0,0,1,1,1,2,2,2,2,2,1,1,1,0,0,0
           .byte 0,0,$FF,$FF,$FF,$FE,$FE,$FE,$FE,$FE,$FF,$FF,$FF,0,0,0
