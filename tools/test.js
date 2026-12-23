@@ -30,7 +30,7 @@ const mem = nes.cpu.mem;
 const run = n => { for (let i = 0; i < n; i++) nes.frame(); };
 
 run(90);
-const eyes = [mem[0x201], mem[0x205]], mouth = mem[0x209];
+const eyes = [mem[0x201], mem[0x205]], mouth = mem[0x221];  // eyes = sprites 0..7, mouth starts at sprite 8
 ok(eyes[0] && eyes[1] && eyes[0] !== mouth, 'face is layered: 2 eye tiles + a separate mouth tile');
 ok(mem[labels.oam_i] >= 40, 'body sprite model built (' + mem[labels.oam_i] / 4 + ' sprites)');
 

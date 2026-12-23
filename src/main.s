@@ -492,7 +492,9 @@ stage_fx:                   ; pulse the spotlight colour every 8 frames
 build_sprites:
   lda #0
   sta oam_i
-  jsr set_base
+  sta m_ox                  ; face sprites carry absolute screen coords
+  lda #$FF
+  sta m_oy                  ; OAM y is screen y - 1
   lda ex
   asl
   tax
@@ -508,12 +510,6 @@ build_sprites:
   lda mouth_tbl,x
   sta ptr
   lda mouth_tbl+1,x
-  sta ptr+1
-  ldx oam_i
-  jsr draw_meta
-  lda #<body0
-  sta ptr
-  lda #>body0
   sta ptr+1
   ldx oam_i
   jsr draw_meta
