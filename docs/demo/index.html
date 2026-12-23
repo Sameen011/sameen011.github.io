@@ -18,7 +18,7 @@ p{max-width:720px;margin:8px auto}
 <div>
   <button id="start">播放 / START</button>
   <button id="expr">換表情 / A</button>
-  <button id="snd">聲音：開</button>
+  <button id="snd">聲音：關</button>
   <button id="full">全螢幕</button>
 </div>
 <canvas id="c" width="256" height="240"></canvas>
@@ -32,7 +32,7 @@ p{max-width:720px;margin:8px auto}
 <script src="jsnes.min.js"></script>
 <script>
 const ctx = document.getElementById('c').getContext('2d'), img = ctx.createImageData(256, 240), px = new Uint32Array(img.data.buffer);
-let audio = null, muted = false; const ring = new Float32Array(16384); let wr = 0, rd = 0;
+let audio = null, muted = true; const ring = new Float32Array(16384); let wr = 0, rd = 0;
 const nes = new jsnes.NES({
   onFrame: f => { for (let i = 0; i < 61440; i++) px[i] = 0xff000000 | f[i]; },
   onAudioSample: (l, r) => { if (audio) { ring[wr] = (l + r) / 2; wr = (wr + 1) & 16383; } },
