@@ -332,9 +332,10 @@ def eye_img(expr, side):
     elif expr == 4:                                       # sparkle over the eye
         d.line([12, 3, 12, 15], fill=white); d.line([6, 9, 18, 9], fill=white)
         d.line([9, 6, 15, 12], fill=white); d.line([15, 6, 9, 12], fill=white)
-    else:                                                 # surprised: raised lid line
+    elif expr == 5:                                       # surprised: raised lid line
         d.line([2, 2, 21, 2], fill=lash, width=2)
         d.line([2, 2, 2, 7], fill=lash); d.line([21, 2, 21, 7], fill=lash)
+    # expr 2 right eye falls through here -> stays open (wink)
     return im
 
 
