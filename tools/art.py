@@ -34,7 +34,7 @@ def rgb(i):
 
 # sprite palettes 0=eyes 1=mouth 2=notes 3=sparkle
 SPR_PAL = [
-    [0x0F, 0x0F, 0x2C, 0x30],      # black, teal, white   (eyes)
+    [0x0F, 0x0F, 0x37, 0x30],      # black, lash, skin, white   (eye lids/accents)
     [0x0F, 0x0F, 0x16, 0x30],      # black, red,  white   (mouth)
     [0x0F, 0x0F, 0x27, 0x30],      # black, orange, white (notes)
     [0x0F, 0x0F, 0x30, 0x3C],      # black, white, cyan   (sparkle)
@@ -229,38 +229,23 @@ PORTRAIT = _pick_portrait()
 PSIZE, PX, PY = 128, 64, 32          # 8x8 blocks of 16x16, screen-aligned
 PBS = PSIZE // 16
 
-# crop the head+shoulders, inpaint the illustration's own eyes/mouth with
-# *blurred* skin (so there is no flat "patch"), then overlay our sprites there
+# The illustration's own face (eyes included) is kept and flat-quantised - that
+# is what looks cleanest.  Only the mouth, and the "closed-eye" expressions
+# (blink / wink / happy), are drawn as sprite overlays on top.
 _src = Image.open(PORTRAIT).convert('RGB')
 _W0, _H0 = _src.size
-_ox, _oy, _x1, _y1 = 60, 140, 836, 960
+_ox, _oy, _x1, _y1 = 60, 150, 860, 950
 _cw, _ch = _x1 - _ox, _y1 - _oy
-_crop = _src.crop((_ox, _oy, _x1, _y1)).copy()
-_blur = _crop.filter(ImageFilter.GaussianBlur(16))
-for _cx, _cy, _rx, _ry in [(355, 660, 78, 70), (575, 660, 78, 70), (455, 832, 40, 28)]:
-    _x0, _y0 = _cx - _ox - _rx, _cy - _oy - _ry
-    _xe, _ye = _cx - _ox + _rx, _cy - _oy + _ry
-    _x0c, _y0c = max(0, _x0), max(0, _y0)
-    _x1c, _y1c = min(_crop.width, _xe), min(_crop.height, _ye)
-    _patch = _blur.crop((_x0c, _y0c, _x1c, _y1c))
-    _mask = Image.new('L', (_x1c - _x0c, _y1c - _y0c), 0)
-    ImageDraw.Draw(_mask).ellipse([_x0 - _x0c, _y0 - _y0c, _xe - _x0c, _ye - _y0c], fill=255)
-    _crop.paste(_patch, (_x0c, _y0c), _mask)
-_img = _crop.resize((PSIZE, PSIZE), Image.LANCZOS)
-_img = ImageEnhance.Color(_img).enhance(1.12)
-_img = ImageEnhance.Contrast(_img).enhance(1.04)
+_img = _src.crop((_ox, _oy, _x1, _y1)).resize((PSIZE, PSIZE), Image.LANCZOS)
+_img = ImageEnhance.Color(_img).enhance(1.18)
+_img = ImageEnhance.Contrast(_img).enhance(1.02)
 _rgb = np.asarray(_img, float)
-# 4 background palettes: 0-2 chosen freely (hair, eyes, shading), palette 3 is
-# pinned to a flesh ramp and the title/lyric band also draws on it (index 3 = white).
-_idx, _palmap, _pals = img2nes.quantize(_rgb, block=16, npal=4, dither=6.0,
-                                       fixed={3: [0x17, 0x37, 0x30]})
-# vignette: dither-fade the portrait border into the black backdrop
-_yy, _xx = np.mgrid[0:PSIZE, 0:PSIZE]
-_bay = np.array(((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5)), float) / 16.0
-_t = np.clip(np.minimum.reduce([_xx, _yy, PSIZE - 1 - _xx, PSIZE - 1 - _yy]).astype(float) / 14.0, 0, 1)
-_idx[_t <= _bay[_yy % 4, _xx % 4]] = 0
+# 3 palettes for the portrait, flat (no dither) for clean cel shading;
+# palette 3 is the white title/lyric band.
+_idx, _palmap, _pals = img2nes.quantize(_rgb, block=16, npal=3, dither=0.0)
 PALMAP = _palmap
-BG_PAL[0], BG_PAL[1], BG_PAL[2], BG_PAL[3] = _pals[0], _pals[1], _pals[2], _pals[3]
+BG_PAL[0], BG_PAL[1], BG_PAL[2] = _pals[0], _pals[1], _pals[2]
+BG_PAL[3] = [0x0F, 0x0F, 0x30, 0x30]                 # black, black, white, white (text)
 TEXT_PAL = 3
 print('portrait', PORTRAIT.name, 'palettes', BG_PAL[:4])
 
@@ -328,31 +313,28 @@ attr = attrs(bg_pal)
 
 
 # ---------------------------------------------------------------- face sprites
+# The illustration keeps its own (pretty) eyes; these sprites are 24x24 lids /
+# accents that fully cover an eye only for the closed-eye expressions.  expr 0
+# ("open") draws nothing, so the illustration's eyes show through.
 def eye_img(expr, side):
-    """A 24x16 anime eye drawn as sprites, replacing the region erased from the
-    illustration (painted over with skin tone).  expr drives the expression."""
-    im = Image.new('P', (24, 16), 0)
+    im = Image.new('P', (24, 24), 0)
     d = ImageDraw.Draw(im)
-    black, teal, white = 1, 2, 3
-    if expr == 3 or (expr == 2 and side == 0):        # closed / blink, or wink-left
-        d.line([2, 9, 21, 9], fill=black, width=2)
-        d.line([1, 8, 3, 9], fill=black); d.line([20, 9, 22, 8], fill=black)
-    elif expr == 1:                                   # happy ^ ^
-        d.arc([2, 6, 22, 21], 200, 340, fill=black, width=2)
-        d.line([2, 12, 4, 13], fill=black); d.line([20, 13, 22, 12], fill=black)
-    else:
-        d.ellipse([2, 2, 22, 15], fill=white)                       # sclera
-        d.ellipse([6, 3, 17, 16], fill=teal)                        # iris
-        if expr == 5:                  # surprised: small pupil
-            d.ellipse([10, 7, 13, 13], fill=black)
-        elif expr == 4:                # sparkle: star highlight
-            d.ellipse([10, 7, 13, 13], fill=black)
-            d.line([11, 4, 11, 13], fill=white); d.line([7, 8, 15, 8], fill=white)
-        else:
-            d.ellipse([9, 7, 14, 14], fill=black)
-            d.point((8, 5), fill=white); d.point((9, 5), fill=white); d.point((8, 6), fill=white)
-        d.arc([1, 1, 23, 16], 190, 350, fill=black, width=2)        # upper lid + lashes
-        d.line([1, 6, 4, 3], fill=black); d.line([20, 3, 23, 6], fill=black)
+    lash, skin, white = 1, 2, 3
+    if expr == 0:
+        return im                                         # open: keep the illustration
+    if expr == 3 or (expr == 2 and side == 0):            # blink / closed / wink-left
+        d.ellipse([-4, -4, 27, 27], fill=skin)            # lid closes over the eye
+        d.arc([0, 4, 23, 24], 200, 340, fill=lash, width=2)
+        d.line([0, 12, 23, 12], fill=lash, width=2)
+    elif expr == 1:                                       # happy ^ ^
+        d.ellipse([-4, -4, 27, 27], fill=skin)
+        d.arc([1, 8, 22, 28], 200, 340, fill=lash, width=2)
+    elif expr == 4:                                       # sparkle over the eye
+        d.line([12, 3, 12, 15], fill=white); d.line([6, 9, 18, 9], fill=white)
+        d.line([9, 6, 15, 12], fill=white); d.line([15, 6, 9, 12], fill=white)
+    else:                                                 # surprised: raised lid line
+        d.line([2, 2, 21, 2], fill=lash, width=2)
+        d.line([2, 2, 2, 7], fill=lash); d.line([21, 2, 21, 7], fill=lash)
     return im
 
 
@@ -376,9 +358,9 @@ def mouth_img(m):
     return im
 
 
-EYE_L = (101, 105)
-EYE_R = (137, 105)
-MOUTH = (121, 136)
+EYE_L = (99, 101)
+EYE_R = (134, 101)
+MOUTH = (119, 137)
 
 
 def cut(img, ox, oy, pal):

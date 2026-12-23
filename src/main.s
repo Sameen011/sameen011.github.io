@@ -514,6 +514,17 @@ build_sprites:
   ldx oam_i
   jsr draw_meta
   jsr draw_notes
+  jsr hide_rest
+  rts
+
+; hide any OAM entries not written this frame (full 256-byte DMA would show them)
+hide_rest:
+  ldx oam_i
+  lda #$F0
+@fill:
+  sta $0200,x
+  inx
+  bne @fill
   rts
 
 draw_notes:

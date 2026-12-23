@@ -15,7 +15,7 @@ button{font:inherit;margin:3px;padding:8px 14px;background:#333;color:#eee;borde
 <div id="touch"><div><button data-k="a">A</button><br><button data-k="start">START</button></div>
 <div><button data-k="start">START</button><br><button data-k="a">A</button></div></div>
 <p>Enter = START（暫停／繼續），K 或 A = 換表情　　支援手把　　<a href="fcsong1.nes" style="color:#fc6">下載 .nes</a></p>
-<p>歌手的立繪是 OpenVINO SDXL 生成的插畫，轉成紅白機色塊後當底圖；眼睛與嘴巴是分層的獨立 sprite，引擎每一幀抽換：主歌普通眼、副歌星星眼／單眼，並隨旋律對嘴。<br>
+<p>歌手的立繪是 OpenVINO SDXL 生成的插畫，平塗轉成紅白機色塊後當底圖（保留插畫本身的眼睛）；嘴巴與眨眼／笑眼等表情是另外疊上的 sprite，平常看得見插畫的眼睛，變表情時再蓋上眼皮。<br>
 插畫以目錄下的 OpenVINO SDXL 繪製，再由 tools/img2nes.py 轉成 NES 圖。</p>
 <p><img src="cover.png" alt="cover" style="width:min(80vw,320px);border-radius:8px;border:1px solid #333"></p>
 <p><small>Copyright © 2026 YuLiangSun　授權：<a href="https://github.com/yl01inve/fcsong1/blob/main/LICENSE" style="color:#fc6">GPL-3.0</a>（須保留署名，見 <a href="https://github.com/yl01inve/fcsong1/blob/main/NOTICE" style="color:#fc6">NOTICE</a>）　原曲 doriko「ロミオとシンデレラ」（粉絲編曲）　模擬器核心 <a href="jsnes-LICENSE.txt" style="color:#fc6">jsnes（Apache-2.0）</a></small></p>

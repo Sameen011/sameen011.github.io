@@ -29,16 +29,18 @@ nes.loadROM(rom.toString('binary'));
 const mem = nes.cpu.mem;
 const run = n => { for (let i = 0; i < n; i++) nes.frame(); };
 
-run(90);
-// eye sprites use sprite palette 0, mouth uses palette 1 (see spr entries)
-let eyeSprites = 0, mouthSprites = 0;
-for (let i = 0; i < 64; i++) {
-  const y = mem[0x200 + i * 4], a = mem[0x202 + i * 4] & 3;
-  if (y === 0 || y >= 0xEF) continue;
-  if (a === 0) eyeSprites++;
-  else if (a === 1) mouthSprites++;
+// eye lids use sprite palette 0, mouth uses palette 1 (see spr entries).
+// eye sprites only appear for the closed-eye expressions, so scan over time.
+let sawEyes = false, sawMouth = false;
+for (let f = 0; f < 400; f++) {
+  nes.frame();
+  for (let i = 0; i < 64; i++) {
+    const y = mem[0x200 + i * 4], a = mem[0x202 + i * 4] & 3;
+    if (y === 0 || y >= 0xEF) continue;
+    if (a === 0) sawEyes = true; else if (a === 1) sawMouth = true;
+  }
 }
-ok(eyeSprites >= 2 && mouthSprites >= 1, 'face is layered: ' + eyeSprites + ' eye sprites + ' + mouthSprites + ' mouth sprites');
+ok(sawEyes && sawMouth, 'face is layered: eye-lid sprites + mouth sprites');
 ok(mem[labels.oam_i] >= 40, 'body sprite model built (' + mem[labels.oam_i] / 4 + ' sprites)');
 
 // expression actually changes over ~15 s, and the mouth animates
