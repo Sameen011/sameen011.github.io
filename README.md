@@ -52,13 +52,13 @@ make test       # node tools/test.js：檔頭、精靈分層、表情變化、�
 立繪插畫用**目錄下的 OpenVINO SDXL**（`_fcwork/ovm` 的 `step_int8` + `vae_decoder`）繪製；文字編碼器（CLIP-L + OpenCLIP-bigG）走 PyTorch。輸出固定 896×1152：
 
 ```bash
-P="close-up face portrait, 1girl, hatsune miku, very long teal twintails, large aqua eyes, \
-small mouth, symmetrical front-facing face, plain dark background, flat cel shading, retro 1990s anime style"
-python3 tools/ov_draw.py "$P" art/face_21.png 21 24 5.5 896x1152
+P="upper body portrait, 1girl, solo, hatsune miku, very long teal twintails, large aqua eyes, \
+calm smile, front view, head centered, plain solid dark background, flat cel shading, retro 1990s anime style"
+python3 tools/ov_draw.py "$P" art/bust_5.png 5 26 5.5 896x1152
 ```
 
-`tools/art.py` 會自動挑 `art/face_21.png`（其次 `portrait_7.png`、`cover_44.png`）當立繪來源，抹掉插畫
-自己的眼睛／嘴巴，再疊上 sprite 表情。（`make` 不需要 OpenVINO；沒有模型時用已附的 `art/*.png` 即可。）
+`tools/art.py` 會自動挑 `art/bust_5.png`（其次 `bust_8.png`、`face_21.png`、`portrait_7.png`）當立繪來源，
+以模糊膚色補掉插畫自己的眼睛／嘴巴，再疊上 sprite 表情。（`make` 不需要 OpenVINO；沒有模型時用已附的 `art/*.png` 即可。）
 
 ## 目錄
 

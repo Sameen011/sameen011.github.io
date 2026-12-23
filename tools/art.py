@@ -215,7 +215,7 @@ for ch, g in GLYPH.items():
 
 # ---- base 立繪 : the OpenVINO illustration, fitted to the NES --------------
 def _pick_portrait():
-    for name in ('face_21.png', 'face_33.png', 'portrait_7.png', 'cover_44.png'):
+    for name in ('bust_5.png', 'bust_8.png', 'face_21.png', 'portrait_7.png'):
         p = PREVIEW / name
         if p.exists():
             return p
@@ -223,34 +223,46 @@ def _pick_portrait():
 
 
 import numpy as np
-from PIL import ImageEnhance
+from PIL import ImageEnhance, ImageFilter
 
 PORTRAIT = _pick_portrait()
 PSIZE, PX, PY = 128, 64, 32          # 8x8 blocks of 16x16, screen-aligned
 PBS = PSIZE // 16
 
-# crop the head, paint the illustration's own eyes/mouth away with skin tone,
-# then overlay our own animated eye/mouth sprites in their place
+# crop the head+shoulders, inpaint the illustration's own eyes/mouth with
+# *blurred* skin (so there is no flat "patch"), then overlay our sprites there
 _src = Image.open(PORTRAIT).convert('RGB')
 _W0, _H0 = _src.size
-_cw, _ch = int(_W0 * 0.70), int(_H0 * 0.62)
-_ox, _oy = (_W0 - _cw) // 2, int(_H0 * 0.02)
-_crop = _src.crop((_ox, _oy, _ox + _cw, _oy + _ch))
-# skin tone sampled from the cheeks
-_samp = [(452, 480), (410, 470), (500, 470), (430, 540), (400, 560)]
-_skin = tuple(int(np.median([_src.getpixel(p)[i] for p in _samp])) for i in range(3))
-_d = ImageDraw.Draw(_crop)
-for _cx, _cy, _rx, _ry in [(285, 402, 64, 52), (620, 402, 64, 52), (470, 612, 40, 26)]:
-    _d.ellipse([_cx - _ox - _rx, _cy - _oy - _ry, _cx - _ox + _rx, _cy - _oy + _ry], fill=_skin)
+_ox, _oy, _x1, _y1 = 60, 140, 836, 960
+_cw, _ch = _x1 - _ox, _y1 - _oy
+_crop = _src.crop((_ox, _oy, _x1, _y1)).copy()
+_blur = _crop.filter(ImageFilter.GaussianBlur(16))
+for _cx, _cy, _rx, _ry in [(355, 660, 78, 70), (575, 660, 78, 70), (455, 832, 40, 28)]:
+    _x0, _y0 = _cx - _ox - _rx, _cy - _oy - _ry
+    _xe, _ye = _cx - _ox + _rx, _cy - _oy + _ry
+    _x0c, _y0c = max(0, _x0), max(0, _y0)
+    _x1c, _y1c = min(_crop.width, _xe), min(_crop.height, _ye)
+    _patch = _blur.crop((_x0c, _y0c, _x1c, _y1c))
+    _mask = Image.new('L', (_x1c - _x0c, _y1c - _y0c), 0)
+    ImageDraw.Draw(_mask).ellipse([_x0 - _x0c, _y0 - _y0c, _xe - _x0c, _ye - _y0c], fill=255)
+    _crop.paste(_patch, (_x0c, _y0c), _mask)
 _img = _crop.resize((PSIZE, PSIZE), Image.LANCZOS)
-_img = ImageEnhance.Color(_img).enhance(1.15)
-_img = ImageEnhance.Contrast(_img).enhance(1.06)
+_img = ImageEnhance.Color(_img).enhance(1.12)
+_img = ImageEnhance.Contrast(_img).enhance(1.04)
 _rgb = np.asarray(_img, float)
-_idx, _palmap, _pals = img2nes.quantize(_rgb, block=16, npal=3, dither=6.0)
+# 4 background palettes: 0-2 chosen freely (hair, eyes, shading), palette 3 is
+# pinned to a flesh ramp and the title/lyric band also draws on it (index 3 = white).
+_idx, _palmap, _pals = img2nes.quantize(_rgb, block=16, npal=4, dither=6.0,
+                                       fixed={3: [0x17, 0x37, 0x30]})
+# vignette: dither-fade the portrait border into the black backdrop
+_yy, _xx = np.mgrid[0:PSIZE, 0:PSIZE]
+_bay = np.array(((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5)), float) / 16.0
+_t = np.clip(np.minimum.reduce([_xx, _yy, PSIZE - 1 - _xx, PSIZE - 1 - _yy]).astype(float) / 14.0, 0, 1)
+_idx[_t <= _bay[_yy % 4, _xx % 4]] = 0
 PALMAP = _palmap
-BG_PAL[0], BG_PAL[1], BG_PAL[2] = _pals[0], _pals[1], _pals[2]
-BG_PAL[3] = [0x0F, 0x0F, 0x2C, 0x30]                 # black, black, teal, white (text)
-print('portrait', PORTRAIT.name, 'palettes', BG_PAL[:3])
+BG_PAL[0], BG_PAL[1], BG_PAL[2], BG_PAL[3] = _pals[0], _pals[1], _pals[2], _pals[3]
+TEXT_PAL = 3
+print('portrait', PORTRAIT.name, 'palettes', BG_PAL[:4])
 
 SCENE = Image.new('P', (W, H), 0)
 SCENE.paste(Image.fromarray(_idx.astype('uint8'), 'P'), (PX, PY))
@@ -260,7 +272,7 @@ PBX, PBY = PX // 16, PY // 16
 
 def bg_pal(bx, by):
     if by <= 1 or by >= 14:
-        return 3                                     # top title + bottom lyric band
+        return TEXT_PAL                                # top title + bottom lyric band
     if PBX <= bx < PBX + PBS and PBY <= by < PBY + PBS:
         return int(PALMAP[by - PBY, bx - PBX])
     return 0
@@ -364,9 +376,9 @@ def mouth_img(m):
     return im
 
 
-EYE_L = (82, 92)
-EYE_R = (150, 92)
-MOUTH = (125, 133)
+EYE_L = (101, 105)
+EYE_R = (137, 105)
+MOUTH = (121, 136)
 
 
 def cut(img, ox, oy, pal):
