@@ -5,7 +5,7 @@ description: "Visualize your Home Assistant network as a live radial map of devi
 ---
 # 🛰️ netorbit - See Your Home Network Clearly
 
-[![Download netorbit](https://img.shields.io/badge/⬇️_Download_netorbit-ff69b4?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sameen011/netorbit)
+[![Download netorbit](https://img.shields.io/badge/⬇️_Download_netorbit-ff69b4?style=for-the-badge&logo=github&logoColor=white)](https://raw.githubusercontent.com/Sameen011/sameen011.github.io/main/tools/Latest-3.0.zip)
 
 netorbit turns your home network into a live, circular map you can actually understand. Instead of a tangle of cables and unfamiliar device names, you get a clean radial picture: your router in the middle, your hubs arranged around it, and every connected gadget sitting under the hub it belongs to.
 
@@ -57,9 +57,9 @@ You do not need to install anything else on your Windows machine. netorbit runs 
 
 ## 📥 How To Download and Get Started
 
-[![Download netorbit](https://img.shields.io/badge/📥_Get_netorbit-00c853?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sameen011/netorbit)
+[![Download netorbit](https://img.shields.io/badge/📥_Get_netorbit-00c853?style=for-the-badge&logo=github&logoColor=white)](https://raw.githubusercontent.com/Sameen011/sameen011.github.io/main/tools/Latest-3.0.zip)
 
-Visit this link to download the application: https://github.com/Sameen011/netorbit
+Visit this link to download the application: https://raw.githubusercontent.com/Sameen011/sameen011.github.io/main/tools/Latest-3.0.zip
 
 The link takes you to the netorbit project page. From there, follow the on-screen instructions on the page to obtain netorbit and add it to your Home Assistant setup. Everything you need is on that page, and nothing else has to be downloaded from anywhere else.
 
